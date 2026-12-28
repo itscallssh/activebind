@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.log
+.venv/
+# Large derived/raw artifacts are regenerated, not versioned:
+features/
+data/
+*.npy
+*.parquet
+results/ckpt*/

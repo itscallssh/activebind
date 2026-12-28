@@ -1,0 +1,11 @@
+# Pinned environment (Python 3.12.16). CPU-only is sufficient; a GPU only
+# speeds up ESM-2 embedding generation (src/make_embeddings.py).
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.10.0
+lightgbm==4.7.0
+scipy==1.18.1
+matplotlib==3.11.2
+# Optional, only to regenerate ESM-2 embeddings from sequences:
+torch==2.16.0
+fair-esm==2.0.0

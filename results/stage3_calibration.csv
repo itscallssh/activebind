@@ -1,0 +1,5 @@
+target,auroc,ece_uncalibrated,ece_calibrated
+nipah-glycoprotein-g,0.282,0.107,0.11
+egfr,0.575,0.151,0.162
+il7r,0.7,0.393,0.434
+pd-l1,0.699,0.263,0.321
