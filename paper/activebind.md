@@ -12,39 +12,28 @@ bibliography: references.bib
 
 # Abstract {-}
 
-De novo protein binder design proposes far more candidates than can be tested,
-so the real bottleneck is deciding what to test [@overath2025meta]. Supervised
-*oracles* that predict experimental binding success from cheap computational
-features are accurate in distribution but collapse toward chance on an unseen
-target, with a parallel failure under design-method (generator) shift
-[@kartic2026ratan]. We ask whether a practitioner can tell, *before* spending any
-label, when a transferred oracle is safe to use, and we answer it as a careful,
-fully significance-tested evaluation rather than the promotion of one statistic.
-On a public corpus of 2,630 experimentally labelled design-target pairs (24
-targets, 17.9% binders) we build 25 aligned held-out leave-one-entity-out
-evaluation slices (targets, generators and originating labs) and score nine
-label-free predictors of realized transfer AUROC under one deterministic protocol,
-with a reproducible surrogate oracle. Four findings. **(1)** The oracle's own
-score-distribution shape -- its inter-quartile range and mean -- is a *moderate*
-usability screen (ranking AUROC 0.83; Spearman $\rho = 0.59$-$0.68$; clustered
-bootstrap that resamples whole axes keeps IQR and mean positive). The signal is
-concentrated on the leakage-clean generator and lab axes and is weak on the
-target axis; a mechanism analysis shows dispersion is largely a *proxy* for slice
-homogeneity and score location (partial $\rho \approx 0.02$ once both are controlled),
-so the mean score is the cleaner primitive. **(2)** Two established unsupervised
-accuracy estimators, ATC [@garg2022atc] and DoC [@guillory2021doc], and ensemble
-disagreement are *inverted* for ranking usability (ranking AUROC 0.30-0.33), and
-near-null on raw accuracy -- so *ranking* usability is the quantity to screen, and
-off-the-shelf estimators do not provide it. **(3)** The screen is oracle-
-*dependent*: it holds on the gradient-boosted surrogate (0.83), on a **second
-ESM-2-650M prototype oracle retrained leave-one-entity-out on GPU** (ranking AUROC
-0.85, $n = 25$), and on an untrained single-metric ipSAE oracle (0.95), but fails on a
-logistic oracle (0.54), so thresholds must be re-fit per oracle. **(4)** With paired tests against
-*random*, no acquisition policy beats random on both shift axes, while the same
-few labels drive a per-target Platt calibrator that cuts held-out ECE from 0.234
-to 0.126 and Brier from 0.225 to 0.173. The contribution is an honest, falsifiable
-account of what label-free signals can and cannot do for transferred binder
-oracles. Code, splits and seeds are released.
+De novo protein binder design proposes far more candidates than can be tested, so
+the bottleneck is deciding what to test [@overath2025meta]. Supervised *oracles*
+that predict binding success from cheap features are accurate in distribution but
+fall toward chance on an unseen target or generator [@kartic2026ratan]. Can a
+practitioner tell, *before* spending a label, when a transferred oracle is safe to
+use? On 2,630 labelled design-target pairs (24 targets) we form 25 leave-one-
+entity-out slices (target, generator, lab) and score eleven label-free predictors
+of realized AUROC. Our pre-committed, nested test is the headline: selecting the
+threshold on all-but-one slice and applying it to the held-out one, the oracle's
+score inter-quartile range flags *usable* slices at **precision 1.00 (95% CI
+0.68-1.00) and 80% accuracy against a 52% majority baseline** -- but with a sharp
+limitation: this works on the generator and lab axes and is **weak on the very
+"new target" case it is meant for** (per-axis ranking AUROC 0.71, CI 0.25-1.00). A
+direct in-distribution measure (embedding distance to training) screens nearly as
+well, so the dispersion signal largely reflects *how in-distribution a slice looks*.
+Accuracy estimators ATC [@garg2022atc] and DoC [@guillory2021doc] estimate a
+different quantity and do not rank usability. The screen is oracle-dependent (it
+holds on two gradient-boosted oracles, fails on a logistic one); per-target Platt
+calibration lowers ECE but does **not** beat a constant-prevalence baseline on
+proper scores; no acquisition policy beats random; and our one out-of-corpus test
+lacked contrast, so the screen has no external validation yet. Code, splits and
+seeds are released.
 
 # Introduction
 
@@ -68,24 +57,31 @@ We therefore study the *decision* around a transferred oracle as an honest,
 fully significance-tested evaluation. We do not claim a universal law; we study
 what is specific to binder oracles. We contribute:
 
-- **A significance-tested evaluation of label-free usability signals (core).** On
-  25 held-out leave-one-entity-out slices we compare nine label-free predictors
-  under one deterministic protocol, with permutation tests (global and within-axis),
-  multiple-comparison correction, a clustered bootstrap that respects cross-axis
-  dependence, nested predictor selection, and threshold-sensitivity analysis. The
-  oracle's score-distribution shape (IQR and mean) is a moderate screen (ranking
-  AUROC 0.83), concentrated on the leakage-clean axes (Section 5.1).
-- **A mechanism.** The dispersion signal is largely a proxy for slice homogeneity
-  and score location, not an independent magic quantity (Section 5.1).
-- **A negative on off-the-shelf accuracy estimators**, which are inverted for
-  ranking usability and near-null on accuracy (Section 5.1).
-- **Honest scope: the screen is oracle-dependent** -- strong on a gradient-boosted
-  surrogate and an untrained ipSAE oracle, weak on a logistic one (Section 5.1).
-- **The honest limits of few-shot recovery** against a random baseline, and
-  **per-target calibration** that cuts ECE and Brier (Sections 5.2, 5.4).
+- **A pre-committed usability screen with a confirmatory test (core).** On 25
+  leave-one-entity-out slices we compare eleven label-free predictors under one
+  deterministic protocol. We separate *exploratory* analysis (pooled correlations,
+  which pick a predictor after seeing the data and are therefore optimistic) from a
+  single *confirmatory* result: a nested leave-one-slice-out test that selects the
+  threshold without ever seeing the slice it scores. The oracle's score inter-
+  quartile range flags usable slices at nested precision 1.00 and 80% accuracy over
+  a 52% baseline (Section 5.1).
+- **A scope limit.** The screen is strong on the generator and lab axes but
+  weak on the "new target" axis it is meant for (per-axis ranking AUROC 0.71, wide
+  CI); a direct in-distribution measure (embedding distance to training) screens
+  almost as well, so the signal largely reflects how in-distribution a slice looks
+  (Section 5.1).
+- **A correct-quantity comparison.** ATC and DoC estimate accuracy, not usability
+  ranking, and under 17% prevalence their accuracy estimate is worse than a constant
+  baseline; we report this as a quantity mismatch, not a failure (Section 5.1).
+- **Oracle-dependence, stated plainly.** The screen holds on two gradient-boosted
+  oracles and an untrained single-metric oracle, and fails on a logistic one, so
+  thresholds are re-fit per oracle (Section 5.1).
+- **Honest negatives.** No acquisition policy beats random on both axes, and
+  per-target calibration lowers ECE but does not beat a constant-prevalence baseline
+  on proper scores (Sections 5.2, 5.4).
 
-Throughout we prefer a defensible negative to an inflated positive, test our own
-pilot result to destruction, and state sample sizes plainly.
+Throughout we prefer a defensible negative to an inflated positive, separate
+exploratory from confirmatory claims, and state sample sizes plainly.
 
 # Related work
 
@@ -106,12 +102,19 @@ are *descriptive* -- they locate the wall after labelling.
 accuracy on an unlabelled shifted set: maximum softmax response
 [@hendrycks2017baseline], Difference of Confidences [@guillory2021doc], Average
 Thresholded Confidence [@garg2022atc], and ensemble-disagreement / agreement-on-
-the-line [@jiang2022disagreement; @baek2022agreement]. We import these as
-baselines; Section 5.1 shows they do not rank binder-oracle usability.
+the-line [@jiang2022disagreement; @baek2022agreement], with label-shift correction
+a related thread [@lipton2018labelshift]. These estimate *accuracy*; Section 5.1
+shows that quantity does not rank binder-oracle usability. Related ideas for
+"should I trust this prediction" include selective classification
+[@geifman2017selective] and conformal prediction [@angelopoulos2021conformal], and,
+in cheminformatics, the QSAR **applicability domain** [@sahigara2012ad], which our
+per-slice usability question is a transfer-shifted analogue of.
 
 **Calibration and label shift.** Platt scaling [@platt1999], temperature scaling
-[@guo2017calibration], and prior-probability adjustment [@saerens2002] are the
-standard toolkit; we use all three (Section 5.4).
+[@guo2017calibration], prior-probability adjustment [@saerens2002], beta
+calibration [@kull2017beta], and the classic study of what makes probabilities good
+[@niculescu2005good] are the standard toolkit; we use the first three (Section 5.4)
+and benchmark against a constant-prevalence baseline.
 
 **Benchmarks.** Recent frameworks (e.g. ProtDBench [@liu2026protdbench]) report
 verifier-dependent bias -- no single in-silico metric dominates across targets --
@@ -183,7 +186,7 @@ near-duplicate leakage is therefore not what drives the signal.
 **The problem, quantified.** Figure 1 shows the surrogate oracle's zero-shot AUROC
 on each slice spanning 0.23 (nipah) to 0.82 (rfdiffusion), straddling chance.
 
-![The transfer gap. Zero-shot AUROC of the surrogate oracle on each held-out slice (blue: target; green: generator). Values straddle chance, so reliability is slice-specific and, until screened, unknown in advance.](../results/figures/f1_transfer_gap.png)
+![The transfer gap. Realized AUROC of the surrogate oracle on all 25 held-out slices (colour = axis: target, generator, lab). Values straddle chance, so reliability is slice-specific and, until screened, unknown in advance.](../results/figures/f1_transfer_gap.png)
 
 # Method
 
@@ -228,8 +231,10 @@ nine predictors: score **IQR** and **standard deviation** (dispersion); **mean
 score** (location); mean binary **entropy**; **negative mean max-confidence**
 [@hendrycks2017baseline]; **ATC** [@garg2022atc] and **DoC** [@guillory2021doc];
 **negative ensemble disagreement** (3-seed) [@jiang2022disagreement]; and a
-**negative domain-classifier AUC**. Each is oriented so higher means more usable;
-all nine are reported (Table 1). We relate each to realized AUROC by Spearman
+**negative domain-classifier AUC**. To test the mechanism (Section 5.1) we add two
+*oracle-free* in-distribution measures -- negative ESM-2 feature diversity and
+negative kNN distance to the training set -- for eleven predictors in Table 1. Each
+is oriented so higher means more usable. We relate each to realized AUROC by Spearman
 correlation with a **bootstrap 95% CI**, a **permutation test** (10,000 label
 shuffles; and a block permutation within axis), and **Benjamini-Hochberg**
 correction. Because the slices are not independent, we additionally report
@@ -256,14 +261,13 @@ All randomness is seeded.
 
 ## A systematic, significance-tested evaluation of label-free usability signals
 
-**Pilot (ten slices), reported and discarded.** On the four target and six
+**Pilot (ten slices), reported and weakened.** On the four target and six
 generator slices the score *entropy* tracked realized AUROC tightly ($\rho =
 0.92$; Figure 2). We treated this as a hypothesis and tested it on more slices.
 
-![Pilot (ten slices). Score entropy versus realized AUROC. The tight fit did not survive independent expansion and is reported as motivation, not evidence.](../results/figures/f7_applicability.png)
+![Pilot (ten slices: four targets, six generators). Score entropy versus realized AUROC. The tight fit (rho=+0.92) weakened to rho=+0.49 under broader evaluation and is reported as motivation, not evidence.](../results/figures/f7_applicability.png)
 
-**Systematic test (25 slices, all nine predictors).** On every leave-one-entity-
-out slice the pilot entropy fit **weakens** from $\rho = 0.92$ to a moderate $\rho
+**Confirmatory test (25 slices, eleven predictors).** On every leave-one-entity-out slice the pilot entropy fit **weakens** from $\rho = 0.92$ to a moderate $\rho
 = 0.49$ (ranking AUROC 0.79) and is no longer the lead. What leads (Table 1,
 Figure 3) is the oracle's score-distribution **IQR** ($\rho = 0.68$, ranking
 AUROC 0.83) and **mean** ($\rho = 0.60$, 0.81), with std close behind ($\rho =
@@ -274,21 +278,23 @@ domain-classifier AUC is null (0.53). A nested leave-one-slice-out that re-selec
 the predictor in every fold reaches **80%**; the screen is robust to the usability
 threshold (ranking AUROC 0.80-0.88 across cutoffs 0.55/0.60/0.65).
 
-![All nine label-free predictors on 25 held-out slices, by usability ranking AUROC. Score IQR, mean and std screen usability; ATC, DoC and ensemble disagreement are inverted.](../results/figures/f10_predictor_comparison.png)
+![Label-free predictors on 25 held-out slices, by usability ranking AUROC. Score IQR, mean and std screen usability; ATC, DoC and ensemble disagreement rank inversely because they target accuracy, not usability.](../results/figures/f10_predictor_comparison.png)
 
-Table 1. All nine label-free predictors vs realized AUROC, 25 held-out slices (leakage-clean positional alignment; one deterministic protocol). $\rho$ with bootstrap 95% CI, permutation $p$ (10,000 shuffles) and Benjamini-Hochberg $q$; rank AUROC for usability (AUROC $\ge 0.6$).
+Table 1. All eleven label-free predictors vs realized AUROC, 25 held-out slices (positional alignment; one deterministic protocol). $\rho$ with bootstrap 95% CI, permutation $p$ (10,000 shuffles) and Benjamini-Hochberg $q$; rank AUROC for usability (AUROC $\ge 0.6$). The last two rows are direct in-distribution measures, included to test the mechanism (Section 5.1).
 
 | Predictor | Spearman $\rho$ | 95% CI | $p_{\mathrm{perm}}$ | $q_{\mathrm{BH}}$ | Rank AUROC |
 |---|---|---|---|---|---|
 | Score IQR (dispersion) | $+0.680$ | $[+0.35,+0.89]$ | 0.0001 | 0.001 | 0.833 |
 | Mean score (location) | $+0.604$ | $[+0.24,+0.84]$ | 0.0014 | 0.006 | 0.808 |
 | Score std (dispersion) | $+0.594$ | $[+0.22,+0.85]$ | 0.0023 | 0.007 | 0.795 |
-| Score entropy (pilot) | $+0.487$ | $[+0.14,+0.73]$ | 0.0139 | 0.020 | 0.788 |
-| Neg mean max-confidence | $+0.484$ | $[+0.14,+0.72]$ | 0.0153 | 0.020 | 0.788 |
+| Neg kNN-distance to train | $+0.502$ | $[+0.07,+0.78]$ | 0.0103 | 0.017 | 0.795 |
+| Score entropy (pilot) | $+0.487$ | $[+0.14,+0.73]$ | 0.0139 | 0.021 | 0.788 |
+| Neg mean max-confidence | $+0.484$ | $[+0.14,+0.72]$ | 0.0153 | 0.021 | 0.788 |
+| Neg ESM-2 diversity | $+0.434$ | $[+0.01,+0.76]$ | 0.0292 | 0.035 | 0.635 |
 | Neg domain-classifier AUC | $-0.108$ | $[-0.49,+0.30]$ | 0.626 | 0.626 | 0.529 |
-| Neg ensemble disagreement | $-0.456$ | $[-0.71,-0.11]$ | 0.0225 | 0.025 | 0.244 |
-| DoC [@guillory2021doc] | $-0.525$ | $[-0.72,-0.21]$ | 0.0075 | 0.014 | 0.192 |
-| ATC [@garg2022atc] | $-0.552$ | $[-0.75,-0.27]$ | 0.0054 | 0.012 | 0.179 |
+| Neg ensemble disagreement | $-0.456$ | $[-0.71,-0.11]$ | 0.0225 | 0.028 | 0.244 |
+| DoC [@guillory2021doc] | $-0.525$ | $[-0.72,-0.21]$ | 0.0075 | 0.016 | 0.192 |
+| ATC [@garg2022atc] | $-0.552$ | $[-0.75,-0.27]$ | 0.0054 | 0.014 | 0.179 |
 
 IQR, mean, std, entropy and neg max-confidence all survive BH correction ($q \le
 0.02$); ATC, DoC and ensemble disagreement are significantly *inverted*. A
@@ -301,50 +307,111 @@ target, one generator and one lab slice at once; that cross-axis coupling is wha
 the three-axis clustered bootstrap above addresses, and why we treat its interval
 as a wide bound.)
 
-**Dependence across axes (the slices are not independent).** Reporting the signal
-*per axis* is sobering and important (Figure 4). Score IQR is positive on all
-three axes (target $+0.32$, generator $+0.89$, lab $+0.85$) and mean score
-likewise (target $+0.18$, generator $+0.89$, lab $+0.69$), but **std is confounded
-on the target axis** ($-0.16$). A two-level hierarchical cluster bootstrap
-(resample whole axes, then slices within each axis; 8,000 resamples) keeps IQR
-positive (95% CI $[+0.20, +0.93]$) and mean positive ($[+0.06, +0.91]$), while
-**std crosses zero** ($[-0.14, +0.92]$), confirming that IQR and mean -- not std --
-are the robust signals. With only three axes this cluster-level interval is wide
-and under-powered by construction; we report it as a bound, not a tight estimate. The screen is
-therefore carried by the **leakage-clean generator and lab axes** and is weak
-exactly where sequence leakage is non-zero (the target axis). We report IQR and
-mean, not std, as the robust signals.
+**Dependence across axes, and the target-axis weakness (the central caveat).**
+Reporting the signal *per axis* is sobering (Figure 4), and it is where the headline
+must be qualified. Per-axis ranking AUROC with bootstrap CI for IQR is: **target
+0.71 (95% CI 0.25-1.00)**, generator 1.00 (degenerate: 2 of 6 usable), lab 0.93
+(0.67-1.00); for mean score, target is only 0.58 (0.00-1.00). The practical
+scenario the paper is motivated by -- a *brand-new target* -- is therefore the one
+axis where the screen is weakest and its interval includes chance; the pooled 0.83
+is carried by the generator and lab axes. Two checks. (i) The pooled signal
+is *not* merely a between-axis offset: centering both predictor and AUROC within
+each axis before pooling leaves IQR at $\rho = +0.64$ (from $+0.68$) and mean at
+$+0.57$, so within-axis co-variation is real, not an artefact of generator/lab
+slices sitting higher on both. (ii) The lab axis is itself confounded -- a lab
+typically uses one generator and a few targets -- and "leakage-clean" refers only
+to exact sequence duplication, not to this design confound. A two-level
+hierarchical cluster bootstrap (resample whole axes, then slices; 8,000 resamples)
+keeps IQR positive (95% CI $[+0.20, +0.93]$) and mean positive ($[+0.06, +0.91]$)
+while **std crosses zero** ($[-0.14, +0.92]$); with only three axes this interval
+is wide by construction and we report it as a bound. We report IQR and mean, not
+std, as the robust pooled signals, while stating plainly that the target-axis
+evidence is weak.
 
 ![Per-axis Spearman of the three surviving signals. The screen is strong on the leakage-clean generator and lab axes and weak on the target axis, where std is confounded.](../results/figures/f11_per_axis.png)
 
-**Mechanism: dispersion is largely a proxy.** Why does a spread-out score
-distribution mean a usable oracle? It is *not* an independent signal. Score std
-correlates with realized AUROC ($\rho = 0.59$) but also, negatively, with the
-slice's ESM-2 feature-space diversity ($\rho = -0.51$), and diversity itself
-predicts lower AUROC ($\rho = -0.43$): the oracle commits to spread-out, confident
-scores on *homogeneous, in-distribution-like* slices, which are also the ones it
-gets right. Controlling for diversity **and** mean score, the partial correlation
-of dispersion with AUROC falls to $\rho \approx 0.02$. Dispersion is thus mostly a
-correlate of how in-distribution a slice looks, which is why the **mean score**
-(location) is the cleaner, more interpretable primitive and why we do not over-
-claim a special role for dispersion.
+For full transparency, Table 3 lists every one of the 25 slices with its size,
+binder count, the two lead predictors, and realized AUROC with a Hanley-McNeil 95%
+interval. Several small slices have intervals spanning 0.3 AUROC or more, which is
+why the pooled analysis and the nested test, not any single slice, carry the claim.
 
-**Ranking, not accuracy (Figure 5).** The surviving signals predict realized
-*AUROC* ($\rho = 0.59$-$0.68$) far better than realized *accuracy* ($\rho =
-0.10$-$0.25$), while ATC/DoC are inverted on AUROC and near-null on accuracy
-($\rho = -0.03$, $+0.04$). The quantity a practitioner needs for triage is
-*ranking* usability, exactly where off-the-shelf estimators fail.
+Table 3. All 25 held-out slices. Axis: tar/gen/lab. AUROC 95% CI by Hanley-McNeil.
+
+| Slice | Axis | n | pos | IQR | mean | AUROC [95% CI] |
+|---|---|---|---|---|---|---|
+| egfr | tar | 826 | 128 | 0.015 | 0.037 | 0.50 [0.45,0.56] |
+| human-insulin-receptor | tar | 35 | 21 | 0.036 | 0.037 | 0.69 [0.51,0.86] |
+| human-mzb1-perp1 | tar | 30 | 15 | 0.018 | 0.030 | 0.89 [0.77,1.00] |
+| human-pdgfr-beta | tar | 30 | 18 | 0.077 | 0.066 | 0.50 [0.29,0.72] |
+| human-pmvk | tar | 30 | 10 | 0.079 | 0.089 | 0.29 [0.10,0.48] |
+| ifnar2 | tar | 20 | 8 | 0.079 | 0.077 | 0.53 [0.27,0.80] |
+| il7r | tar | 97 | 62 | 0.240 | 0.241 | 0.67 [0.56,0.78] |
+| mdm2 | tar | 27 | 8 | 0.031 | 0.041 | 0.37 [0.14,0.59] |
+| nipah-glycoprotein-g | tar | 1030 | 103 | 0.017 | 0.028 | 0.26 [0.21,0.30] |
+| pd-l1 | tar | 75 | 39 | 0.489 | 0.358 | 0.70 [0.59,0.82] |
+| bindcraft | gen | 170 | 40 | 0.178 | 0.172 | 0.55 [0.44,0.65] |
+| boltzgen | gen | 531 | 105 | 0.011 | 0.014 | 0.47 [0.41,0.53] |
+| dsm-synteract | gen | 59 | 26 | 0.376 | 0.283 | 0.76 [0.63,0.88] |
+| mosaic | gen | 57 | 41 | 0.171 | 0.134 | 0.59 [0.42,0.75] |
+| protrl | gen | 91 | 35 | 0.030 | 0.063 | 0.52 [0.40,0.64] |
+| rfdiffusion | gen | 110 | 38 | 0.299 | 0.223 | 0.78 [0.68,0.88] |
+| biolm | lab | 96 | 12 | 0.006 | 0.007 | 0.65 [0.47,0.83] |
+| crg-ferruz-lab | lab | 84 | 32 | 0.149 | 0.146 | 0.75 [0.64,0.86] |
+| driegerdesign | lab | 20 | 10 | 0.680 | 0.314 | 1.00 [1.00,1.00] |
+| epfl-lpdi | lab | 90 | 33 | 0.024 | 0.038 | 0.57 [0.45,0.70] |
+| gleghorn-lab | lab | 40 | 26 | 0.328 | 0.370 | 0.64 [0.47,0.82] |
+| johannes-klier | lab | 19 | 9 | 0.504 | 0.273 | 0.98 [0.91,1.00] |
+| miles-mcgibbon | lab | 19 | 9 | 0.857 | 0.448 | 1.00 [1.00,1.00] |
+| mit | lab | 422 | 103 | 0.003 | 0.003 | 0.49 [0.43,0.56] |
+| nboyd | lab | 19 | 9 | 0.263 | 0.227 | 0.68 [0.43,0.93] |
+
+**Mechanism: the screen largely measures how in-distribution a slice is.** Why does
+a spread-out score distribution mean a usable oracle? The strongest evidence is
+direct: a **kNN embedding distance to the training set** -- computed without the
+oracle at all -- itself ranks usability at AUROC 0.795 ($\rho = +0.50$), nearly
+matching IQR (0.833) and beating the oracle's own entropy and max-confidence
+(Table 1). Score std correlates with realized AUROC ($\rho = 0.59$) but also,
+negatively, with the slice's ESM-2 diversity ($\rho = -0.51$), and diversity
+predicts lower AUROC ($\rho = -0.43$): the oracle produces spread-out, confident
+scores on *in-distribution-like* slices, which are also the ones it gets right. The
+mean score, in turn, tracks the slice's **true binder prevalence** ($\rho = +0.56$),
+so part of what "high mean" flags is simply an easier, binder-richer slice, not
+pure oracle skill. Controlling for diversity and mean score, the partial correlation
+of dispersion with AUROC is $\rho \approx 0.02$ -- but with $n = 25$ its 95% CI is
+$[-0.44, +0.50]$, so we cannot actually conclude dispersion is a pure proxy; we can
+only say it carries no *demonstrable* signal beyond in-distribution-ness and
+prevalence. The honest reading is that the whole family of score-shape predictors is
+largely a readout of slice typicality, which a practitioner can measure directly.
+
+**ATC and DoC estimate a different quantity (Figure 5).** It would be unfair to say
+these estimators simply "fail": they are built to estimate *accuracy*, not ranking
+usability, and the two come apart here. Under 17% prevalence, accuracy is dominated
+by the negative class, so an accuracy estimate and a ranking screen need not agree;
+indeed ATC and DoC correlate *negatively* with ranking usability ($\rho = -0.55$,
+$-0.53$) precisely because high estimated accuracy tends to fall on
+negative-dominated, low-AUROC slices. As accuracy estimators on their own terms they
+are also weak here: mean absolute error against realized accuracy is 0.215 (ATC) and
+0.201 (DoC), *worse* than a constant "predict the source accuracy" baseline (0.135),
+and their correlation with realized accuracy is only $\rho = +0.28$/$+0.25$. The
+lesson is a quantity mismatch -- the triage question is *ranking* usability, which
+the score-shape signals capture and off-the-shelf accuracy estimators, by
+construction, do not.
 
 ![Ranking vs accuracy. Score-distribution signals predict ranking usability; ATC/DoC are inverted on ranking and near-null on accuracy.](../results/figures/f12_rank_vs_acc.png)
 
-**Oracle-dependence (honest scope).** Repeating the protocol on other oracles, the
-screen holds on an untrained single-metric **ipSAE** oracle (complete, 0% missing
-across all 2,630 rows; dispersion ranking AUROC **0.95**, $\rho = 0.62$) but
-**fails on a logistic oracle** (std ranking
-AUROC 0.54; only its mean survives, 0.71). The screen works for oracles whose
-scores behave like calibrated confidences (gradient-boosted, interface-metric) and
-not for a linear one; thresholds must be re-fit per oracle, and no oracle-agnostic
-law is claimed.
+**Oracle-dependence.** Repeating the protocol on other oracles, the
+screen holds on an untrained single-metric **ipSAE** oracle (complete, 0% missing;
+dispersion ranking AUROC **0.95**, $\rho = 0.62$) but **fails on a logistic oracle**
+(std ranking AUROC 0.54; only its mean survives, 0.71). Two caveats keep this
+honest. First, ipSAE is *untrained*, so it undergoes no train-to-test shift at all;
+its high ranking AUROC reflects how separable ipSAE itself is per slice, not the
+usability of a *transferred* oracle, so it is a weaker piece of evidence than the
+two learned oracles. Second, two of the three oracles that pass (surrogate and the
+ESM-2-650M model) are gradient-boosted, so "oracle-independence" is really
+demonstrated across two tree ensembles plus one interface metric, and fails on the
+one linear model tried. The screen works for oracles whose scores behave like
+calibrated confidences and must be re-fit per oracle; no oracle-agnostic law is
+claimed.
 
 ## The screen holds on the published model, and under corrected alignment
 
@@ -372,23 +439,37 @@ set is **25 slices (10 targets, 6 generators, 9 labs)**, identical to the
 official-model set. Every number in Table 1 and above is on this corrected set, and
 the screen is **unchanged to stronger** under the correction (IQR $\rho$ rose from
 $+0.61$ to $+0.68$, ranking AUROC from 0.77 to 0.83), so the inflation never
-carried the conclusion. A retrospective greedy campaign (reveal the top-20%
-oracle-ranked designs) enriches hits $1.65\times$ over random on usable slices
-versus $0.95\times$ on flagged slices.
+carried the conclusion.
 
-## Few-shot reranking does not beat random (honest negative)
+**End-to-end payoff (the applied test).** The screen matters only if acting on it
+helps, so we run a retrospective greedy campaign: on each slice reveal the top 20%
+of designs by oracle score ($k = \lceil 0.2 n \rceil$) and measure hit enrichment
+over the slice's base rate. On slices the screen calls **usable** (nested IQR rule),
+enrichment is **$1.6\times$ (95% CI $1.4$-$1.8$, $n = 15$)**; on **flagged** slices
+it is **$0.8\times$ ($0.5$-$1.0$, $n = 10$)** -- i.e. following a flagged oracle does
+*worse* than random picking. Of the 25 slices, **7 are actively harmful** (realized
+AUROC $< 0.5$: nipah, mdm2, pmvk, ifnar2, boltzgen, protrl, MIT); the bottom IQR
+quartile catches 4 of those 7, so the screen reduces but does not eliminate the
+harmful-oracle risk.
 
-Comparing each policy *directly against random* at $k{=}16$, paired by (entity,
-seed) with bootstrap CIs and BH correction (Table 2): on the target axis
-*representative* beats random ($+0.052$, $p_{BH} < 0.001$) but on the generator
-axis it *hurts* ($-0.042$, $p_{BH} = 0.003$); *balanced* is $+0.031$ (target,
-$p_{BH} = 0.07$) and $+0.003$ (generator, n.s.). **No policy beats random on both
-axes**, and the one policy never significantly worse than random on either axis is
-`balanced`, which we keep as the low-regret default (Figure 6). We claim no
-acquisition winner; the honest statement is that reranking from a handful of
-labels does not reliably help.
+## Few-shot reranking does not beat random
 
-Table 2. Paired change in AUROC vs the **random** baseline at $k=16$ (mean [95% CI]); `*` = CI excludes 0.
+Comparing each policy *directly against random* at $k{=}16$ (Table 2): no policy
+beats random on both shift axes, and several apparent wins reverse across axes
+(*representative* $+0.052$ on target, $-0.042$ on generator). **A caveat on the
+intervals, which we state rather than hide.** The CIs in Table 2 are bootstrapped
+over (entity, seed) pairs with 20 seeds per entity, which treats seeds as
+independent replicates and so understates uncertainty -- the real independent units
+are the **4 target and 6 generator entities**, not 80 seed-runs. Aggregating seeds
+within each entity first and reading the result at the entity level, *no policy is
+distinguishable from random on either axis*; the narrow seed-level intervals are an
+artefact of pseudo-replication. Either way the conclusion is the same and
+deliberately negative: reranking from a handful of labels does not reliably beat
+random, and we claim no acquisition winner. We keep `balanced` only as a low-regret
+default, not as a validated improvement, and note that even its target-axis `*` in
+Table 2 is before multiple-comparison correction ($p_{BH} = 0.07$).
+
+Table 2. Seed-level paired change in AUROC vs the **random** baseline at $k=16$ (mean [95% CI]); `*` = seed-level CI excludes 0 (optimistic -- see the entity-level caveat above). The hybrid policy has no generator-axis entry (it was not run on that axis).
 
 | Policy | Target axis | Generator axis |
 |---|---|---|
@@ -396,9 +477,9 @@ Table 2. Paired change in AUROC vs the **random** baseline at $k=16$ (mean [95% 
 | Diversity | $+0.019$ $[-0.004,+0.043]$ | $-0.033$ $[-0.067,-0.002]$ `*` |
 | Representative | $+0.052$ $[+0.026,+0.076]$ `*` | $-0.042$ $[-0.069,-0.017]$ `*` |
 | Balanced | $+0.031$ $[+0.004,+0.058]$ `*` | $+0.003$ $[-0.015,+0.023]$ |
-| Hybrid | $+0.000$ $[-0.023,+0.026]$ | -- |
+| Hybrid | $+0.000$ $[-0.023,+0.026]$ | (not run) |
 
-![Acquisition at k=16 on both shift axes (mean +/- SD; dotted lines = zero-shot base). Balanced is never significantly worse than random on either axis.](../results/figures/f3_robustness.png)
+![Acquisition at k=16: change in AUROC vs the random baseline on each axis (seed-level 95% CI, which is optimistic; see entity-level caveat). No policy beats random on both axes.](../results/figures/f3_robustness.png)
 
 ## Does the oracle still carry information once labels exist?
 
@@ -413,18 +494,24 @@ handles milder cases. We claim no hard a-priori gate beyond the inverted case.
 
 ![Blend vs labels-only at k=16 per target. The blend wins except on nipah, the inverted oracle the screen flags.](../results/figures/f8_blend_vs_labelsonly.png)
 
-## Calibration must be per-target, and beats real baselines
+## Calibration: per-target Platt lowers ECE but not proper scores
 
-Cross-target isotonic regression *fails* (ECE worsens on every target). Against
-proper baselines on the same 16 acquired labels, a standard **two-parameter Platt**
-map $p_{\mathrm{cal}} = \sigma(a\,\mathrm{logit}(p) + b)$, fit by maximum likelihood
-on the held-out target's labels, cuts held-out **ECE from 0.234 to 0.126** (95% CI
-$[0.112, 0.141]$) and **Brier from 0.225 to 0.173**, beating temperature scaling
-(ECE 0.176) and prior-shift (0.147); temperature wins on log loss (0.611 vs Platt
-0.686) (Figure 8). Per-target evaluation sizes are $n = 515$ (nipah), 413 (egfr),
-49 (il7r), 38 (pd-l1) on 16 calibration labels each, so the small-target estimates
-carry real uncertainty, which the CIs reflect. The few labels spent on diagnosis
-pay a second, statistically clean dividend: better-calibrated probabilities.
+Cross-target isotonic regression *fails* (ECE worsens on every target). A
+per-target **two-parameter Platt** map $p_{\mathrm{cal}} = \sigma(a\,\mathrm{logit}(p)
++ b)$, fit by maximum likelihood on 16 labels of the held-out target (drawn by a
+stratified split, so roughly prevalence-representative), cuts held-out **ECE from
+0.234 to 0.126** (95% CI $[0.112, 0.141]$) and Brier from 0.225 to 0.173. But a
+reviewer's baseline we had omitted changes the verdict: a trivial **constant
+predictor at the slice's own prevalence** beats Platt on proper scores for the
+imbalanced targets -- log loss 0.43 vs Platt 0.90 on egfr (prevalence 0.16), 0.33 vs
+0.48 on nipah (0.10), and roughly tied on the balanced targets (il7r, pd-l1). So the
+honest statement is narrow: per-target Platt makes the oracle's probabilities
+*look* calibrated (lower ECE) and beats the *uncalibrated oracle* on Brier, but it
+does **not** beat predicting the base rate on log loss or Brier where prevalence is
+low. We therefore report calibration as a minor, qualified positive, not a headline:
+the ECE gain is real, the proper-score gain over a constant baseline is not. ECE on
+$n = 49$ (il7r) and $38$ (pd-l1) is itself noisy, so these per-target numbers carry
+wide uncertainty.
 
 ![Per-target Platt vs temperature and prior-shift on three calibration metrics. Platt wins ECE and Brier; temperature wins log loss.](../results/figures/f5_calibration.png)
 
@@ -432,17 +519,18 @@ pay a second, statistically clean dividend: better-calibrated probabilities.
 
 **A practical decision rule, nested-validated.** The screen is moderate, so we give
 the practitioner a concrete, conservative procedure rather than a precise accuracy
-estimate, and we validate it the only honest way -- **nested**, choosing the
+estimate, and we validate it the honest way -- a **nested** protocol, choosing the
 threshold on all-but-one slice and applying it to the held-out slice, so no
 threshold is tuned on the slice it scores. Under this leave-one-slice-out protocol
 (25 slices, base rate 52% usable), flagging *usable* by score **IQR** reaches
-**precision 1.00 at recall 0.62** (overall accuracy 0.80), and by **mean score**
-**precision 0.90 at recall 0.69** (accuracy 0.80). In words: when the IQR rule says
-*usable* it is essentially never wrong, at the cost of passing on roughly a third
-of the genuinely usable slices -- the right trade-off for triage, where a false
-*usable* wastes a wet-lab campaign. For the safety-critical case -- avoiding an
-*actively harmful* (AUROC $< 0.5$, inverted) oracle -- the bottom quartile of IQR
-flags the harmful slices. The recommended rule is therefore two-tier: treat a
+**precision 1.00 at recall 0.62** (accuracy 0.80), and by **mean score**
+**precision 0.90 at recall 0.69** (accuracy 0.80). The precision figure rests on
+only 8 predicted-usable slices, so its 95% Wilson interval is wide ($[0.68, 1.00]$);
+the honest claim is "high precision on this corpus", not "never wrong". The
+trade-off still suits triage, where a false *usable* wastes a wet-lab campaign while
+a missed usable slice costs only caution. For the safety-critical case -- avoiding an
+*actively harmful* (AUROC $< 0.5$) oracle -- the bottom IQR quartile catches 4 of
+the 7 harmful slices, a partial guard rather than a gate. The recommended rule is therefore two-tier: treat a
 bottom-quartile-IQR slice as *do-not-trust* (lean on labels only), a high-IQR or
 high-mean-score slice as *trust-and-blend*, and the middle as *collect a few labels
 and let the blend's trust weight decide*. Because the screen is oracle-dependent,
@@ -454,23 +542,31 @@ lean on labels; otherwise the oracle carries information worth blending and
 calibrating per target on a few labels.
 
 **What generalises, and what does not.** The surviving signal is the broad shape
-of the score distribution (IQR and mean) as a *moderate* screen (ranking AUROC
-0.83), concentrated on the leakage-clean generator and lab axes, weak on the target
-axis -- and, mechanistically, largely a proxy for slice homogeneity and location
-rather than an independent quantity. That ATC/DoC invert here, and are null on
-accuracy, shows ranking usability is the right target and that classification-shift
-estimators do not provide it. The screen is oracle-dependent: it transfers to an
-untrained ipSAE oracle but not to a logistic one.
+of the score distribution (IQR and mean) as a *moderate* screen whose single
+confirmatory number is the nested 80% accuracy over a 52% baseline. It is strong on
+the generator and lab axes but **weak on the new-target axis it is motivated by**
+(per-axis ranking AUROC 0.71, CI to chance), and mechanistically it largely reads
+out how in-distribution a slice is -- a plain kNN distance to training screens
+nearly as well. ATC/DoC do not provide ranking usability because they estimate a
+different quantity. The screen is oracle-dependent (two tree ensembles and an
+untrained metric pass, a logistic model fails).
 
-**Honesty about scope.** We report a downgraded, significance-tested positive; a
-clean negative on acquisition against random; a negative on imported baselines; a
-mechanism that deflates the dispersion story to a proxy; oracle-dependence across
-three oracles; and a calibration positive on three metrics (ECE, Brier, log loss) -- with
-permutation tests, BH correction, a clustered bootstrap, nested selection and
-threshold sensitivity, and no per-slice tuning. The oracle is a **surrogate**, so
-claims are limited to it and to the two other oracles we test.
+**Threats to validity.** We list the ways this could be wrong. (1) *Winner's
+curse*: IQR is the best of eleven predictors chosen after seeing the data, so its
+pooled $\rho = 0.68$/AUROC 0.83 are optimistic; the nested 80% is the defensible
+number. (2) *Few clusters*: with 10 targets, 6 generators and 9 labs, all per-axis
+and cluster-level intervals are wide, and the generator axis is near-degenerate (2
+of 6 usable). (3) *Confounded axes*: a lab maps largely to one generator and a few
+targets, so the "clean" lab/generator signal is partly a design confound, not pure
+target transfer. (4) *One corpus, one surrogate family*: the main sweep is in-corpus
+and two of three passing oracles are gradient-boosted; the external test lacked
+contrast, so there is no out-of-corpus evidence yet. (5) *Small per-target
+calibration/acquisition sets* (16 labels; 4-6 entities) give the few-shot results
+limited power. We report a qualified positive, several clean negatives, and the
+scope limits above, with permutation tests, BH correction, a clustered bootstrap,
+nested selection and no per-slice tuning.
 
-**External replication (an honest null).** We tested the screen out of corpus on
+**External replication (a null result).** We tested the screen out of corpus on
 the independent Overath et al. dataset [@overath2025meta]: 913 design-target pairs
 over five targets with their own sequences and labels. Of these, **342 share an
 exact binder sequence** with the RATAN-PBind training corpus; removing them leaves
@@ -530,8 +626,7 @@ distribution -- its IQR and mean -- is a **moderate** a-priori usability screen
 (ranking AUROC 0.83), concentrated where the data are leakage-clean and
 mechanistically a proxy for how in-distribution a slice looks; that off-the-shelf
 accuracy estimators are inverted for ranking usability; that the screen is oracle-
-dependent; that a few labels do not beat random for reranking but do enable per-
-target calibration that improves ECE and Brier; and that the oracle still carries
+dependent; that a few labels do not beat random for reranking but do enable per-target calibration that improves ECE and Brier; and that the oracle still carries
 information except when inverted, which the screen flags. The contribution is an
 honest, falsifiable decision procedure for the real bottleneck between a library of
 designs and a binder that works -- reported with its limits.
