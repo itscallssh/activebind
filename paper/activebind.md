@@ -21,7 +21,7 @@ target, with a parallel failure under design-method (generator) shift
 label, when a transferred oracle is safe to use, and we answer it as a careful,
 fully significance-tested evaluation rather than the promotion of one statistic.
 On a public corpus of 2,630 experimentally labelled design-target pairs (24
-targets, 17.9% binders) we build 25 leakage-clean held-out leave-one-entity-out
+targets, 17.9% binders) we build 25 aligned held-out leave-one-entity-out
 evaluation slices (targets, generators and originating labs) and score nine
 label-free predictors of realized transfer AUROC under one deterministic protocol,
 with a reproducible surrogate oracle. Four findings. **(1)** The oracle's own
@@ -36,9 +36,9 @@ accuracy estimators, ATC [@garg2022atc] and DoC [@guillory2021doc], and ensemble
 disagreement are *inverted* for ranking usability (ranking AUROC 0.30-0.33), and
 near-null on raw accuracy -- so *ranking* usability is the quantity to screen, and
 off-the-shelf estimators do not provide it. **(3)** The screen is oracle-
-*dependent*: it holds on the gradient-boosted surrogate (0.83), on the **published
-RATAN-PBind model retrained leave-one-entity-out on GPU** (ranking AUROC 0.85,
-$n = 24$), and on an untrained single-metric ipSAE oracle (0.95), but fails on a
+*dependent*: it holds on the gradient-boosted surrogate (0.83), on a **second
+ESM-2-650M prototype oracle retrained leave-one-entity-out on GPU** (ranking AUROC
+0.85, $n = 25$), and on an untrained single-metric ipSAE oracle (0.95), but fails on a
 logistic oracle (0.54), so thresholds must be re-fit per oracle. **(4)** With paired tests against
 *random*, no acquisition policy beats random on both shift axes, while the same
 few labels drive a per-target Platt calibrator that cuts held-out ECE from 0.234
@@ -137,9 +137,11 @@ local model and the mechanism analysis.
 **surrogate** gradient-boosted oracle on the 463 shared handcrafted features, so it
 runs in a 7-GB environment, and -- because our subject is the oracle's *output
 distribution* -- we test three oracles (gradient-boosted, logistic, single-metric
-ipSAE) for oracle-dependence. We additionally retrain the **published RATAN-PBind
-model itself** leave-one-entity-out on GPU (Method 4.2) and confirm the screen on
-it (Results 5.2); the published ensemble scores the corpus in-sample at AUROC 0.836.
+ipSAE) for oracle-dependence, and additionally a **second ESM-2-650M
+prototype-augmented oracle** (global prototypes, in the style of RATAN-PBind but not
+its published target-conditioned weights) retrained leave-one-entity-out on GPU
+(Method 4.2, Results 5.2); the published RATAN-PBind ensemble, for reference, scores
+the corpus in-sample at AUROC 0.836.
 
 **Held-out slices.** For the screen we build every leave-one-entity-out slice with
 $\ge 8$ of each class. An alignment audit (Results 5.2) showed that the feature
@@ -168,7 +170,8 @@ weakest.
 
 To confirm the pooled screen is not an artifact of this residual overlap, we
 re-ran it under explicit leakage filtering: all binder sequences were clustered at
-90% identity with MMseqs2 [@steinegger2017mmseqs2], and for every held-out slice
+90% identity with MMseqs2 `easy-cluster` [@steinegger2017mmseqs2]
+(`--min-seq-id 0.9 -c 0.8 --cov-mode 1`), and for every held-out slice
 any training sequence sharing a cluster with a held-out sequence was dropped before
 fitting (mean 13 training rows removed per slice, 20 on the target axis). The
 screen weakens only modestly and stays a clear positive screen -- pooled IQR $\rho
@@ -195,21 +198,27 @@ other 80%. We also fit a standardised **logistic-regression** oracle and use a
 single **ipSAE** interface metric as an untrained third oracle, under the identical
 protocol, to test oracle-dependence.
 
-## Official-model rerun (faithful, GPU)
+## A second, ESM-2-650M prototype oracle (GPU)
 
-To check the screen on the *published* oracle rather than only a surrogate, we
-retrain the RATAN-PBind architecture itself out of sample. This is a faithful
-**retraining** of the released design (LightGBM + ESM-2-650M target-prototype
-features), **not** an evaluation of the distributed weights, because a leakage-free
-transfer test requires the prototypes and the tree ensemble to be rebuilt per fold.
-For each leave-one-entity-out fold we (i) mean-pool ESM-2-650M (1280-d) embeddings
-for every binder, (ii) form positive and negative **prototypes only from the
-fold's training binders** -- the held-out entity contributes nothing, so a
-held-out target's own sequences never enter its prototypes -- (iii) append the
-seven prototype-derived features and (iv) fit the LightGBM ensemble on the training
-rows and score the held-out slice. Slices are built exactly as for the surrogate
-(leave-one-target, -generator, -lab, $\ge 8$ of each class), giving 25 entity
-slices (10 targets, 6 generators, 9 labs); two unlabelled-origin pseudo-slices
+To test the screen on a stronger oracle than the handcrafted-feature surrogate --
+one built from large-model embeddings in the style of the published RATAN-PBind
+design -- we train an ESM-2-650M prototype-augmented gradient-boosted oracle on GPU.
+**Scope, stated plainly.** This is *not* the published RATAN-PBind weights, and it
+is *not* that model's **target-conditioned** prototype: RATAN-PBind forms each
+candidate's prototype features from binders *to the same target*, which is
+impossible under strict leave-one-target-out (the held-out target contributes no
+training labels). We therefore use **global** (cross-entity) prototypes: for each
+leave-one-entity-out fold we (i) mean-pool ESM-2-650M (1280-d) embeddings for every
+binder, (ii) form one positive and one negative prototype from **all of the fold's
+training binders** -- the held-out entity contributes nothing -- (iii) append seven
+prototype-derived features (cosine to each prototype, distance, discriminant
+projection, ratio, class counts) and (iv) fit the LightGBM ensemble and score the
+held-out slice. So the result below is a faithful test of *this* oracle -- ESM-2-650M
+embeddings + prototype features + gradient boosting -- not a reproduction of the
+published target-conditioned model, and we do not claim otherwise. Slices are built
+exactly as for the surrogate (leave-one-target, -generator, -lab, $\ge 8$ of each
+class), giving 25 entity slices (10 targets, 6 generators, 9 labs); two
+unlabelled-origin pseudo-slices
 ("None") are reported separately. Code: `notebooks/activebind_official_rerun.ipynb`.
 
 ## Label-free predictors and statistics
@@ -256,7 +265,7 @@ generator slices the score *entropy* tracked realized AUROC tightly ($\rho =
 **Systematic test (25 slices, all nine predictors).** On every leave-one-entity-
 out slice the pilot entropy fit **weakens** from $\rho = 0.92$ to a moderate $\rho
 = 0.49$ (ranking AUROC 0.79) and is no longer the lead. What leads (Table 1,
-Figures 3-4) is the oracle's score-distribution **IQR** ($\rho = 0.68$, ranking
+Figure 3) is the oracle's score-distribution **IQR** ($\rho = 0.68$, ranking
 AUROC 0.83) and **mean** ($\rho = 0.60$, 0.81), with std close behind ($\rho =
 0.59$, 0.80); negative max-confidence and entropy follow ($\rho \approx 0.48$,
 0.79). The off-the-shelf accuracy estimators and ensemble disagreement are
@@ -283,12 +292,17 @@ Table 1. All nine label-free predictors vs realized AUROC, 25 held-out slices (l
 
 IQR, mean, std, entropy and neg max-confidence all survive BH correction ($q \le
 0.02$); ATC, DoC and ensemble disagreement are significantly *inverted*. A
-**within-axis (block) permutation** that shuffles AUROC only inside each axis, so
-cross-axis structure is preserved, still rejects the null for IQR ($p = 0.0003$)
-and mean ($p = 0.0027$).
+**within-axis (block) permutation** -- the unit is the slice-level realized AUROC,
+permuted only among slices of the same axis, so each axis's marginal is held fixed
+and only within-axis predictor--AUROC association is tested -- still rejects the
+null for IQR ($p = 0.0003$) and mean ($p = 0.0027$). (This block test fixes axis
+membership but does not model the weaker dependence from a design appearing in one
+target, one generator and one lab slice at once; that cross-axis coupling is what
+the three-axis clustered bootstrap above addresses, and why we treat its interval
+as a wide bound.)
 
 **Dependence across axes (the slices are not independent).** Reporting the signal
-*per axis* is sobering and important (Figure 5). Score IQR is positive on all
+*per axis* is sobering and important (Figure 4). Score IQR is positive on all
 three axes (target $+0.32$, generator $+0.89$, lab $+0.85$) and mean score
 likewise (target $+0.18$, generator $+0.89$, lab $+0.69$), but **std is confounded
 on the target axis** ($-0.16$). A two-level hierarchical cluster bootstrap
@@ -315,7 +329,7 @@ correlate of how in-distribution a slice looks, which is why the **mean score**
 (location) is the cleaner, more interpretable primitive and why we do not over-
 claim a special role for dispersion.
 
-**Ranking, not accuracy (Figure 6).** The surviving signals predict realized
+**Ranking, not accuracy (Figure 5).** The surviving signals predict realized
 *AUROC* ($\rho = 0.59$-$0.68$) far better than realized *accuracy* ($\rho =
 0.10$-$0.25$), while ATC/DoC are inverted on AUROC and near-null on accuracy
 ($\rho = -0.03$, $+0.04$). The quantity a practitioner needs for triage is
@@ -334,19 +348,20 @@ law is claimed.
 
 ## The screen holds on the published model, and under corrected alignment
 
-**Official RATAN-PBind, faithfully retrained (Method 4.2).** Repeating the screen
-on the *published* architecture -- its ESM-2-650M prototype features and LightGBM
-ensemble rebuilt leave-one-entity-out on GPU, with each fold's prototypes formed
-only from that fold's training binders -- reproduces it on the real model, not a
-surrogate. Realized transfer is **mean AUROC 0.674** over the 25 entity slices, and
-the official oracle's own score dispersion ranks that realized AUROC as strongly as
-the surrogate: **IQR $\rho = +0.63$, ranking AUROC 0.85** (two-level hierarchical
-bootstrap 95% CI $[+0.11, +0.89]$), std $+0.58$ (0.81), mean $+0.56$ (0.83), with
-the same per-axis pattern (generator and lab $+0.68$ to $+0.82$, target weak). To
-be explicit about leakage: because a held-out entity contributes nothing to its
-fold's prototypes or trees, a held-out target's own sequences never enter its
-prototypes, so the result is a genuine out-of-sample transfer test, not an
-in-sample fit.
+**A second oracle: ESM-2-650M + prototype features (Method 4.2).** Repeating the
+screen on an ESM-2-650M prototype-augmented gradient-boosted oracle -- a stronger,
+large-model oracle in the style of RATAN-PBind, with **global** (not
+target-conditioned) prototypes rebuilt per fold -- reproduces the screen beyond the
+handcrafted surrogate. Realized transfer is **mean AUROC 0.674** over the 25 entity
+slices, and this oracle's own score dispersion ranks that realized AUROC as strongly
+as the surrogate: **IQR $\rho = +0.63$, ranking AUROC 0.85** (two-level
+hierarchical bootstrap 95% CI $[+0.11, +0.89]$), std $+0.58$ (0.81), mean $+0.56$
+(0.83), with the same per-axis pattern (generator and lab $+0.68$ to $+0.82$, target
+weak). Because a held-out entity contributes nothing to its fold's prototypes or
+trees, this is a genuine out-of-sample transfer test, not an in-sample fit; but, as
+Method 4.2 states, it is a test of *this* oracle, not of the published
+target-conditioned weights, and we scope the claim accordingly: the screen is not an
+artefact of the one surrogate, holding on two learned oracles and an untrained one.
 
 **Alignment audit (why 25 slices, not 31).** The feature table and the pairs table
 share *non-unique* design identifiers (113 designs recur), so an early
@@ -369,7 +384,7 @@ seed) with bootstrap CIs and BH correction (Table 2): on the target axis
 axis it *hurts* ($-0.042$, $p_{BH} = 0.003$); *balanced* is $+0.031$ (target,
 $p_{BH} = 0.07$) and $+0.003$ (generator, n.s.). **No policy beats random on both
 axes**, and the one policy never significantly worse than random on either axis is
-`balanced`, which we keep as the low-regret default (Figure 7). We claim no
+`balanced`, which we keep as the low-regret default (Figure 6). We claim no
 acquisition winner; the honest statement is that reranking from a handful of
 labels does not reliably help.
 
@@ -391,7 +406,7 @@ The oracle-plus-local *blend* beats a *labels-only* model (logistic on the ESM-2
 features of the same 16 labels) by **$+0.085$ AUROC (CI $[0.053, 0.117]$)** on 3 of
 4 targets (egfr 0.57 vs 0.40, il7r 0.69 vs 0.64, pd-l1 0.68 vs 0.52). The one case
 where labels-only wins is **nipah** (0.47 vs 0.35), the single *inverted* oracle
-(AUROC 0.23): blending with an inverted oracle imports its error (Figure 8). This
+(AUROC 0.23): blending with an inverted oracle imports its error (Figure 7). This
 is the slice the screen flags, so the screen's practical role is the *warning
 before labelling* that an oracle may be inverted; the blend's own trust weight
 handles milder cases. We claim no hard a-priori gate beyond the inverted case.
@@ -406,12 +421,12 @@ map $p_{\mathrm{cal}} = \sigma(a\,\mathrm{logit}(p) + b)$, fit by maximum likeli
 on the held-out target's labels, cuts held-out **ECE from 0.234 to 0.126** (95% CI
 $[0.112, 0.141]$) and **Brier from 0.225 to 0.173**, beating temperature scaling
 (ECE 0.176) and prior-shift (0.147); temperature wins on log loss (0.611 vs Platt
-0.686) (Figure 9). Per-target evaluation sizes are $n = 515$ (nipah), 413 (egfr),
+0.686) (Figure 8). Per-target evaluation sizes are $n = 515$ (nipah), 413 (egfr),
 49 (il7r), 38 (pd-l1) on 16 calibration labels each, so the small-target estimates
 carry real uncertainty, which the CIs reflect. The few labels spent on diagnosis
 pay a second, statistically clean dividend: better-calibrated probabilities.
 
-![Per-target Platt vs temperature and prior-shift on three proper scores. Platt wins ECE and Brier; temperature wins log loss.](../results/figures/f5_calibration.png)
+![Per-target Platt vs temperature and prior-shift on three calibration metrics. Platt wins ECE and Brier; temperature wins log loss.](../results/figures/f5_calibration.png)
 
 # Discussion
 
@@ -450,37 +465,42 @@ untrained ipSAE oracle but not to a logistic one.
 **Honesty about scope.** We report a downgraded, significance-tested positive; a
 clean negative on acquisition against random; a negative on imported baselines; a
 mechanism that deflates the dispersion story to a proxy; oracle-dependence across
-three oracles; and a calibration positive on three proper scores -- with
+three oracles; and a calibration positive on three metrics (ECE, Brier, log loss) -- with
 permutation tests, BH correction, a clustered bootstrap, nested selection and
 threshold sensitivity, and no per-slice tuning. The oracle is a **surrogate**, so
 claims are limited to it and to the two other oracles we test.
 
 **External replication (an honest null).** We tested the screen out of corpus on
-the independent Overath et al. dataset [@overath2025meta] (913 binders over five
-targets, with their own sequences and labels, none of them RATAN-PBind rows).
-Lacking the RATAN-PBind feature pipeline for arbitrary external sequences, we
-trained an ESM-2-150M embedding oracle on RATAN-PBind with the Overath target left
-out, then scored each external slice. Transfer collapsed to near-chance for all
-five targets (AUROC 0.47--0.60, mean 0.54), leaving essentially no spread in
-realized skill for any screen to rank, and the dispersion signals did not predict
-external AUROC ($\rho = -0.1$ to $-0.2$, $n = 5$). We read this as a boundary, not
-a refutation: with an embedding-only oracle on a corpus where transfer is uniformly
-near-chance, there is no usable-versus-unusable contrast to detect. The screen is
-demonstrated in-corpus; its out-of-corpus behaviour with a stronger, feature-matched
-oracle is open.
+the independent Overath et al. dataset [@overath2025meta]: 913 design-target pairs
+over five targets with their own sequences and labels. Of these, **342 share an
+exact binder sequence** with the RATAN-PBind training corpus; removing them leaves
+**571 pairs (104 positives)** that are genuinely out-of-corpus, and we report that
+clean set. Lacking the RATAN-PBind feature pipeline for arbitrary external
+sequences, we trained an ESM-2-150M embedding oracle on RATAN-PBind with the Overath
+target left out, then scored each external slice. Transfer is **near-chance for all
+five targets** (AUROC 0.46--0.55, mean 0.51), so there is essentially no spread in
+realized skill for any screen to rank; with only five uniformly near-chance slices
+no usable-versus-unusable contrast exists and we draw no correlational conclusion.
+We read this as a boundary, not a refutation: an embedding-only oracle (missing the
+structural interface features that carry in-corpus signal) does not transfer to this
+external corpus, so the screen cannot be exercised there. Its out-of-corpus
+behaviour with a stronger, feature-matched oracle is open.
 
 **Limitations and future work.** (1) The screen is a coarse usability filter, not
 an accuracy estimate; it is oracle-dependent and, on the target axis, confounded.
 (2) The 25 slices are in-corpus leave-one-entity-out; near-duplicate leakage is
-controlled (90%-identity MMseqs2 filtering leaves the screen unchanged, Section 3),
+controlled (90%-identity MMseqs2 filtering weakens the screen only modestly and it
+stays clearly positive, Section 3),
 but our one external attempt (Overath, embedding oracle) collapsed to near-chance
 and is reported above, so an external corpus with a feature-matched oracle remains
 the clearest validation. (3) The main systematic sweep uses a reproducible
 surrogate oracle so it runs in a 7-GB environment; we have additionally confirmed
-the screen on the published RATAN-PBind ensemble itself, retrained leave-one-entity-out
-on GPU with ESM-2-650M prototypes (mean AUROC 0.674; IQR ranking AUROC 0.85,
-$n = 24$; Section 3), so the surrogate is no longer the only oracle tested. A
-second external corpus with a feature-matched oracle remains the main open item. (4) The few-shot and calibration experiments
+the screen on a second, ESM-2-650M prototype-augmented oracle retrained
+leave-one-entity-out on GPU (mean AUROC 0.674; IQR ranking AUROC 0.85, $n = 25$;
+Section 5.2), with **global** prototypes -- not RATAN-PBind's published
+target-conditioned prototypes, which strict leave-one-target-out precludes -- so a
+rerun of the exact published model, and a second external corpus with a
+feature-matched oracle, remain the open items. (4) The few-shot and calibration experiments
 cover four targets / six generators -- limited statistical power, honestly flagged;
 the per-target calibration estimates for il7r ($n_{\mathrm{eval}} = 49$) and pd-l1
 ($n = 38$) in particular carry wide uncertainty, which the reported CIs reflect. (5) Evaluation is
@@ -494,7 +514,7 @@ corpus: `al_stage2.py`, `stage3.py`, `stage4_calib.py` (calibration),
 `stage5_applicability.py` (ten-slice pilot), `stage8_validation.py` (slices),
 `stage9_baselines.py`, `stage12_canonical.py` and `stage13_full.py` (the
 deterministic nine-predictor / per-axis / mechanism / third-oracle protocol behind
-Table 1 and Figures 3-6), `stage14_acq_vs_random.py` (policy vs random),
+Table 1 and Figures 3-5), `stage14_acq_vs_random.py` (policy vs random),
 `stage15_calib_full.py` (Platt / temperature / prior-shift with ECE, Brier and log
 loss), plus `stage6_rigor.py`, `make_embeddings.py` and the figure scripts. Splits
 are stratified and leakage-controlled; environment and seeds are pinned. Code is
