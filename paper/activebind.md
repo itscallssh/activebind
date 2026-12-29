@@ -36,9 +36,10 @@ accuracy estimators, ATC [@garg2022atc] and DoC [@guillory2021doc], and ensemble
 disagreement are *inverted* for ranking usability (ranking AUROC 0.30-0.33), and
 near-null on raw accuracy -- so *ranking* usability is the quantity to screen, and
 off-the-shelf estimators do not provide it. **(3)** The screen is oracle-
-*dependent*: it holds on the gradient-boosted surrogate (0.77) and on an untrained
-single-metric ipSAE oracle (ranking AUROC 0.95), but fails on a logistic oracle
-(0.54), so thresholds must be re-fit per oracle. **(4)** With paired tests against
+*dependent*: it holds on the gradient-boosted surrogate (0.77), on the **published
+RATAN-PBind model retrained leave-one-entity-out on GPU** (ranking AUROC 0.85,
+$n = 24$), and on an untrained single-metric ipSAE oracle (0.95), but fails on a
+logistic oracle (0.54), so thresholds must be re-fit per oracle. **(4)** With paired tests against
 *random*, no acquisition policy beats random on both shift axes, while the same
 few labels drive a per-target Platt calibrator that cuts held-out ECE from 0.234
 to 0.126 and Brier from 0.225 to 0.173. The contribution is an honest, falsifiable
@@ -143,11 +144,17 @@ require per-sequence ESM-2-650M (1280-d) embeddings, whose generation exceeds th
 reproducible **surrogate** gradient-boosted oracle on the 463 shared handcrafted
 features, and -- because our subject is the oracle's *output distribution* -- test
 three oracles (gradient-boosted, logistic, single-metric ipSAE) and report oracle-
-dependence explicitly. As a partial check we confirm that the **official**
-ensemble's own score dispersion ranks its own per-slice AUROC with the same sign
-(IQR $\rho = +0.32$, std $+0.49$, mean $+0.32$; in-sample, so indicative not
-confirmatory). A faithful leave-one-target-out rerun of the official model on
-adequate hardware is the clearest next step (Section 6).
+dependence explicitly. We then confirm the screen on the **official** model
+faithfully and out of sample: on GPU we generated its ESM-2-650M (1280-d) prototype
+embeddings and retrained the published LightGBM + prototype ensemble
+leave-one-entity-out, with no slice leakage. Realized transfer is mean AUROC 0.674
+over 24 slices, and -- the decisive test -- the official oracle's own score
+dispersion screens that realized AUROC with the **same strength and sign as the
+surrogate**: IQR $\rho = +0.63$ (ranking AUROC 0.85), std $+0.58$ (0.81), mean
+$+0.56$ (0.83), $n = 24$, with the same per-axis pattern (generator and lab $+0.68$
+to $+0.82$, target weak). The screen is therefore a property of the *published*
+oracle, not an artefact of our surrogate. Full outputs are in the released notebook
+(`notebooks/activebind_official_rerun.ipynb`).
 
 **Held-out slices.** For the screen we build every leave-one-entity-out slice with
 $\ge 8$ of each class: 10 targets, 6 generators, and 15 originating labs, for 31
@@ -422,11 +429,12 @@ an accuracy estimate; it is oracle-dependent and, on the target axis, confounded
 controlled (90%-identity MMseqs2 filtering leaves the screen unchanged, Section 3),
 but our one external attempt (Overath, embedding oracle) collapsed to near-chance
 and is reported above, so an external corpus with a feature-matched oracle remains
-the clearest validation. (3) We use a surrogate oracle: the published
-RATAN-PBind ensemble is released and loads here (in-sample AUROC 0.836), but a
-leakage-free rerun needs leave-one-target-out *retraining* and ESM-2-650M
-prototype embeddings beyond this 7-GB environment; that rerun, and a second
-corpus, are the clearest next steps. (4) The few-shot and calibration experiments
+the clearest validation. (3) The main systematic sweep uses a reproducible
+surrogate oracle so it runs in a 7-GB environment; we have additionally confirmed
+the screen on the published RATAN-PBind ensemble itself, retrained leave-one-entity-out
+on GPU with ESM-2-650M prototypes (mean AUROC 0.674; IQR ranking AUROC 0.85,
+$n = 24$; Section 3), so the surrogate is no longer the only oracle tested. A
+second external corpus with a feature-matched oracle remains the main open item. (4) The few-shot and calibration experiments
 cover four targets / six generators -- limited statistical power, honestly flagged;
 the per-target calibration estimates for il7r ($n_{\mathrm{eval}} = 49$) and pd-l1
 ($n = 38$) in particular carry wide uncertainty, which the reported CIs reflect. (5) Evaluation is
