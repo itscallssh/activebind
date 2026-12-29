@@ -150,9 +150,10 @@ embeddings and retrained the published LightGBM + prototype ensemble
 leave-one-entity-out, with no slice leakage. Realized transfer is mean AUROC 0.674
 over 24 slices, and -- the decisive test -- the official oracle's own score
 dispersion screens that realized AUROC with the **same strength and sign as the
-surrogate**: IQR $\rho = +0.63$ (ranking AUROC 0.85), std $+0.58$ (0.81), mean
-$+0.56$ (0.83), $n = 24$, with the same per-axis pattern (generator and lab $+0.68$
-to $+0.82$, target weak). The screen is therefore a property of the *published*
+surrogate**: IQR $\rho = +0.63$ (ranking AUROC 0.85; two-level hierarchical cluster
+bootstrap 95% CI $[+0.11, +0.89]$), std $+0.58$ (0.81), mean $+0.56$ (0.83),
+$n = 24$, with the same per-axis pattern (generator and lab $+0.68$ to $+0.82$,
+target weak). The screen is therefore a property of the *published*
 oracle, not an artefact of our surrogate. Full outputs are in the released notebook
 (`notebooks/activebind_official_rerun.ipynb`).
 
