@@ -169,6 +169,16 @@ the generator and lab axes (21 of 31 slices) as leakage-clean and treat the targ
 axis cautiously -- which, as Section 5.1 shows, is also where the screen is
 weakest.
 
+To confirm the pooled screen is not an artifact of this residual overlap, we
+re-ran it under explicit leakage filtering: all binder sequences were clustered at
+90% identity with MMseqs2 [@steinegger2017mmseqs2], and for every held-out slice
+any training sequence sharing a cluster with a held-out sequence was dropped before
+fitting (mean 18 training rows removed per slice, 33 on the target axis). The
+screen is essentially unchanged -- pooled IQR $\rho = +0.63$, std $+0.62$, mean
+$+0.60$ (versus $+0.61 / +0.57 / +0.58$ unfiltered), with the same per-axis pattern
+(generator and lab $+0.79$ to $+0.84$; target still weak to negative). Residual
+near-duplicate leakage is therefore not what drives the signal.
+
 **The problem, quantified.** Figure 1 shows the surrogate oracle's zero-shot AUROC
 on each slice spanning 0.23 (nipah) to 0.82 (rfdiffusion), straddling chance.
 
@@ -392,11 +402,27 @@ permutation tests, BH correction, a clustered bootstrap, nested selection and
 threshold sensitivity, and no per-slice tuning. The oracle is a **surrogate**, so
 claims are limited to it and to the two other oracles we test.
 
+**External replication (an honest null).** We tested the screen out of corpus on
+the independent Overath et al. dataset [@overath2025meta] (913 binders over five
+targets, with their own sequences and labels, none of them RATAN-PBind rows).
+Lacking the RATAN-PBind feature pipeline for arbitrary external sequences, we
+trained an ESM-2-150M embedding oracle on RATAN-PBind with the Overath target left
+out, then scored each external slice. Transfer collapsed to near-chance for all
+five targets (AUROC 0.47--0.60, mean 0.54), leaving essentially no spread in
+realized skill for any screen to rank, and the dispersion signals did not predict
+external AUROC ($\rho = -0.1$ to $-0.2$, $n = 5$). We read this as a boundary, not
+a refutation: with an embedding-only oracle on a corpus where transfer is uniformly
+near-chance, there is no usable-versus-unusable contrast to detect. The screen is
+demonstrated in-corpus; its out-of-corpus behaviour with a stronger, feature-matched
+oracle is open.
+
 **Limitations and future work.** (1) The screen is a coarse usability filter, not
 an accuracy estimate; it is oracle-dependent and, on the target axis, confounded.
-(2) The 31 slices are in-corpus leave-one-entity-out, not a second external corpus;
-the generator/lab axes are sequence-leakage-clean, the target axis has ~10% near-
-duplicate overlap. (3) We use a surrogate oracle: the published
+(2) The 31 slices are in-corpus leave-one-entity-out; near-duplicate leakage is
+controlled (90%-identity MMseqs2 filtering leaves the screen unchanged, Section 3),
+but our one external attempt (Overath, embedding oracle) collapsed to near-chance
+and is reported above, so an external corpus with a feature-matched oracle remains
+the clearest validation. (3) We use a surrogate oracle: the published
 RATAN-PBind ensemble is released and loads here (in-sample AUROC 0.836), but a
 leakage-free rerun needs leave-one-target-out *retraining* and ESM-2-650M
 prototype embeddings beyond this 7-GB environment; that rerun, and a second
